@@ -28,6 +28,10 @@
         "heading": "What's Next",
         "body": "The next phases involve the design and implementation of the collaborative platform itself — built around an IMT interaction loop where teachers can demonstrate signs, review model outputs, correct errors, and progressively refine the recognition system. This will be followed by a mixed-method user study with the different stakeholders to evaluate the research prototype, assessing both usability and the quality of the resulting model.\n\nThe broader ambition is for the platform to feed into Sign'Maths' sign recognition infrastructure, enabling Deaf users to perform a range of tasks — sign search, lexicon expansion, educational content creation — natively and autonomously."
       }
+    ],
+    "interests": [
+      "Human-AI Interaction",
+      "Interaction Design"
     ]
   },
   {
@@ -75,6 +79,9 @@
         "heading": "Why CRDTs?",
         "body": "We first prototyped with a naive last-write-wins approach. The failure mode became obvious quickly: two users dragging overlapping groups of shapes caused unpredictable jumps at high speed; an offline user reconnecting would silently overwrite changes made while they were away; deleted shapes would reappear on reconnect.\n\nY.js CRDTs solve this by syncing operations rather than object states — merging concurrent edits automatically without locks or server arbitration. The divergence was most striking in offline/reconnect scenarios: the naive approach lost one user's work entirely; Y.js preserved both sets of edits. Other failure modes in the naive version included z-index conflicts producing inconsistent layering, and concurrent move + resize operations dropping partial updates.\n\nThe private mode sits outside this CRDT layer by design. Private shapes live in localStorage, completely bypassing the sync channel, until the user explicitly decides to share them."
       }
+    ],
+    "interests": [
+      "Interaction Design"
     ]
   },
   {
@@ -150,6 +157,9 @@
         "heading": "Conclusion",
         "body": "Magic Broom shows that a low-cost physical prop can meaningfully enhance embodiment in VR — the broomstick gave users something tangible to hold and lean into, and most found the interaction natural within minutes. That said, the moderate cybersickness scores, especially for disorientation, point to a real tension in leaning-based locomotion: the more the technique asks the body to commit to a movement, the more the vestibular mismatch with the visual field matters.\n\nThe study had clear limitations — small N, no comparison condition, self-reported data only. The honest next step would be an A/B test against a controller-only baseline, similar to the BroomBroom paper (Niehorster et al., 2024) we discovered mid-project. That paper validated that the idea space we were working in is worth taking seriously; it also set a bar worth measuring against."
       }
+    ],
+    "interests": [
+      "Interaction Design"
     ]
   },
   {
@@ -213,6 +223,9 @@
         "heading": "Limitations and Next Steps",
         "body": "The current sample (N=6 filmed sessions) does not allow statistical generalization. The 15-minute task windows only partially reflect the long, iterative rhythms of real design processes. A longitudinal protocol — run over days or weeks — would allow observation of more complex forms of adaptation, saturation, and aesthetic acculturation with the tool. The psychometric scales used (AUT, basal alpha) also capture only fragmentary aspects of creativity; more contextually grounded evaluation criteria would produce richer results.\n\nKeywords: generative AI, assisted design, co-creation, agency, interpretive gap, prompt, generated image, algorithmic aesthetics, EEG, qualitative evaluation, iterative process, authorship."
       }
+    ],
+    "interests": [
+      "Human-AI Interaction"
     ]
   },
   {
@@ -229,7 +242,10 @@
     "category": "ux",
     "image": "/images/projects/MVC-architecture.png",
     "repo": "https://github.com/soheil1lotfi/Annotated-Image-Component-in-Java-Swing",
-    "description": "A sophisticated desktop application built with Java Swing that showcases clean software architecture through MVC (Model-View-Controller) and PAC (Presentation-Abstraction-Control) design patterns. The application allows users to manage photo galleries with advanced annotation capabilities, including text labels, shapes, and markup tools. Demonstrates best practices in GUI development, event handling, and separation of concerns. Features include multi-image management, annotation persistence, and an intuitive user interface following modern desktop design principles."
+    "description": "A sophisticated desktop application built with Java Swing that showcases clean software architecture through MVC (Model-View-Controller) and PAC (Presentation-Abstraction-Control) design patterns. The application allows users to manage photo galleries with advanced annotation capabilities, including text labels, shapes, and markup tools. Demonstrates best practices in GUI development, event handling, and separation of concerns. Features include multi-image management, annotation persistence, and an intuitive user interface following modern desktop design principles.",
+    "interests": [
+      "Interaction Design"
+    ]
   },
   {
     "id": 6,
@@ -245,7 +261,10 @@
     "category": "web",
     "image": "/images/projects/junglemall.png",
     "repo": "https://github.com/pandanautinspace/amazon-marketplace-visualizer",
-    "description": "A powerful Chrome extension that enhances the Amazon shopping experience by providing advanced data visualization and analysis tools. Built with React for a smooth, modern interface, this extension helps users make informed purchasing decisions by visualizing price trends, seller ratings, review distributions, and product comparisons. Features include interactive charts, historical price tracking, and seller analytics. The extension seamlessly integrates with Amazon's interface, providing real-time insights without disrupting the shopping flow."
+    "description": "A powerful Chrome extension that enhances the Amazon shopping experience by providing advanced data visualization and analysis tools. Built with React for a smooth, modern interface, this extension helps users make informed purchasing decisions by visualizing price trends, seller ratings, review distributions, and product comparisons. Features include interactive charts, historical price tracking, and seller analytics. The extension seamlessly integrates with Amazon's interface, providing real-time insights without disrupting the shopping flow.",
+    "interests": [
+      "Visualization"
+    ]
   },
   {
     "id": 1,
@@ -261,7 +280,10 @@
     "category": "web",
     "image": "images/projects/cursor-tracker.png",
     "repo": "https://github.com/soheil1lotfi/cursor-tracker",
-    "description": "A comprehensive Chrome extension designed to track and analyze user cursor movements and interactions on web pages. This tool captures detailed behavioral data including mouse positions, clicks, scrolls, and dwell times. Built with vanilla JavaScript for the extension frontend and Python for data processing and analysis. The collected data can be used for UX research, heatmap generation, and understanding user behavior patterns. Features include real-time tracking, data export capabilities, and privacy-focused design with user consent mechanisms."
+    "description": "A comprehensive Chrome extension designed to track and analyze user cursor movements and interactions on web pages. This tool captures detailed behavioral data including mouse positions, clicks, scrolls, and dwell times. Built with vanilla JavaScript for the extension frontend and Python for data processing and analysis. The collected data can be used for UX research, heatmap generation, and understanding user behavior patterns. Features include real-time tracking, data export capabilities, and privacy-focused design with user consent mechanisms.",
+    "interests": [
+      "UX"
+    ]
   },
   {
     "id": 3,
@@ -277,7 +299,10 @@
     "category": "ai",
     "image": "/images/projects/gestural-interaction.png",
     "repo": "https://github.com/soheil1lotfi/gestural-interaction",
-    "description": "An innovative web conferencing prototype that enables touchless interaction through real-time hand gesture recognition. Built using MediaPipe's hand tracking solution and OpenCV for computer vision processing, this Flask-based web application allows users to control presentation slides, mute/unmute, and perform other conference actions using natural hand gestures. The system processes video streams in real-time, detecting and interpreting hand landmarks to trigger corresponding actions. Ideal for accessibility improvements and hands-free presentation scenarios."
+    "description": "An innovative web conferencing prototype that enables touchless interaction through real-time hand gesture recognition. Built using MediaPipe's hand tracking solution and OpenCV for computer vision processing, this Flask-based web application allows users to control presentation slides, mute/unmute, and perform other conference actions using natural hand gestures. The system processes video streams in real-time, detecting and interpreting hand landmarks to trigger corresponding actions. Ideal for accessibility improvements and hands-free presentation scenarios.",
+    "interests": [
+      "Interaction Design"
+    ]
   },
   {
     "id": 4,
@@ -293,7 +318,8 @@
     "category": "ai",
     "image": "/images/projects/plate-detection.png",
     "repo": "https://github.com/pandanautinspace/IR-ALPR",
-    "description": "A specialized Automatic License Plate Recognition (ALPR) system tailored for Iranian license plates. This deep learning project combines object detection and optical character recognition (OCR) to accurately identify and read Iranian vehicle license plates from images and video streams. Implemented using state-of-the-art computer vision techniques including YOLO for plate detection and custom CNN models for character recognition. The system handles various challenging conditions including different lighting, angles, and plate styles specific to Iranian vehicles."
+    "description": "A specialized Automatic License Plate Recognition (ALPR) system tailored for Iranian license plates. This deep learning project combines object detection and optical character recognition (OCR) to accurately identify and read Iranian vehicle license plates from images and video streams. Implemented using state-of-the-art computer vision techniques including YOLO for plate detection and custom CNN models for character recognition. The system handles various challenging conditions including different lighting, angles, and plate styles specific to Iranian vehicles.",
+    "interests": []
   },
   {
     "id": 7,
@@ -308,7 +334,10 @@
     ],
     "category": "ux",
     "image": "/images/projects/llm-physviz.png",
-    "description": "An innovative physical data visualization project that represents the scale and performance characteristics of various Large Language Models (LLMs) through tangible, tactile sculptures. Using a combination of clay modeling, 3D-printed components, and mixed materials, this project creates a physical comparison of models like GPT-4, GPT-3.5, and other major LLMs. The visualization maps abstract metrics such as parameter count, training data size, and performance benchmarks to physical dimensions and textures, making complex AI concepts more accessible and understandable through direct physical interaction."
+    "description": "An innovative physical data visualization project that represents the scale and performance characteristics of various Large Language Models (LLMs) through tangible, tactile sculptures. Using a combination of clay modeling, 3D-printed components, and mixed materials, this project creates a physical comparison of models like GPT-4, GPT-3.5, and other major LLMs. The visualization maps abstract metrics such as parameter count, training data size, and performance benchmarks to physical dimensions and textures, making complex AI concepts more accessible and understandable through direct physical interaction.",
+    "interests": [
+      "Visualization"
+    ]
   },
   {
     "id": 8,
@@ -324,7 +353,10 @@
     "category": "ux",
     "image": "/images/projects/avangad.png",
     "notion": "https://soheillotfi.notion.site/0451ed3c8ae2424cb6996deaedae25cf?v=8f637f87c0234ecaa5b96f0a2d0ff240&source=copy_link",
-    "description": "Avangad was a startup providing customer relationship management (CRM) software solutions for employers hiring technicians. As the UI Designer, I worked on the first phase of their product design, creating an intuitive interface that solved critical operational challenges. The CRM dashboard provides managers with real-time visibility into technician activities, customer tasks, and job progress. I designed comprehensive solutions including a QR code-based task closure system that automatically marks tasks complete when technicians scan codes at client locations, and a time-based progress monitoring system that sends real-time notifications to clients and managers. The design process involved extensive user research, iterative prototyping with actual managers, and collaborative workshops with stakeholders to understand the unique needs of the technician-management space. The implemented solutions resulted in a 35% reduction in support calls related to task status, 25% improvement in on-time task starts and completions, and 90% positive feedback from clients on real-time visibility. The interface balances information density with ease of use through foldable sections and streamlined workflows, ensuring that both technical and non-technical users can efficiently manage their operations."
+    "description": "Avangad was a startup providing customer relationship management (CRM) software solutions for employers hiring technicians. As the UI Designer, I worked on the first phase of their product design, creating an intuitive interface that solved critical operational challenges. The CRM dashboard provides managers with real-time visibility into technician activities, customer tasks, and job progress. I designed comprehensive solutions including a QR code-based task closure system that automatically marks tasks complete when technicians scan codes at client locations, and a time-based progress monitoring system that sends real-time notifications to clients and managers. The design process involved extensive user research, iterative prototyping with actual managers, and collaborative workshops with stakeholders to understand the unique needs of the technician-management space. The implemented solutions resulted in a 35% reduction in support calls related to task status, 25% improvement in on-time task starts and completions, and 90% positive feedback from clients on real-time visibility. The interface balances information density with ease of use through foldable sections and streamlined workflows, ensuring that both technical and non-technical users can efficiently manage their operations.",
+    "interests": [
+      "UX"
+    ]
   },
   {
     "id": 9,
@@ -340,7 +372,10 @@
     "category": "ux",
     "image": "/images/projects/inshift.png",
     "notion": "https://soheillotfi.notion.site/0451ed3c8ae2424cb6996deaedae25cf?v=8f637f87c0234ecaa5b96f0a2d0ff240&source=copy_link",
-    "description": "InShift is an internal workforce management platform designed for Digikala, the Middle East's largest e-commerce company that processes over 350,000 items daily. As the Product Designer, I transformed manual operational processes conducted through Excel sheets into a comprehensive digital platform that functions as a pay-as-you-go service, resulting in $2M+ cost savings in Phase 1 and estimated $7M savings in Phase 2. The project involved extensive research including shadowing fulfillment center employees, analyzing existing workflows, and conducting 20+ user interviews across different roles to understand the complex logistics operations. I developed the complete product strategy, user flows, and information architecture to address key pain points including inefficient manual processes, lack of real-time visibility, and inability to scale with company growth. The final platform features separate interfaces for job seekers (labor management, shift tracking, performance monitoring, and financial dashboards) and employers (workforce management, job assignment, and operational analytics). The design leverages Digikala's Divan Design System to maintain consistency while keeping the interface clutter-free yet informative. The platform successfully enables flexible workforce management, real-time performance tracking, and significant operational cost reduction while providing employees with transparent access to their shifts, earnings, and performance metrics."
+    "description": "InShift is an internal workforce management platform designed for Digikala, the Middle East's largest e-commerce company that processes over 350,000 items daily. As the Product Designer, I transformed manual operational processes conducted through Excel sheets into a comprehensive digital platform that functions as a pay-as-you-go service, resulting in $2M+ cost savings in Phase 1 and estimated $7M savings in Phase 2. The project involved extensive research including shadowing fulfillment center employees, analyzing existing workflows, and conducting 20+ user interviews across different roles to understand the complex logistics operations. I developed the complete product strategy, user flows, and information architecture to address key pain points including inefficient manual processes, lack of real-time visibility, and inability to scale with company growth. The final platform features separate interfaces for job seekers (labor management, shift tracking, performance monitoring, and financial dashboards) and employers (workforce management, job assignment, and operational analytics). The design leverages Digikala's Divan Design System to maintain consistency while keeping the interface clutter-free yet informative. The platform successfully enables flexible workforce management, real-time performance tracking, and significant operational cost reduction while providing employees with transparent access to their shifts, earnings, and performance metrics.",
+    "interests": [
+      "UX"
+    ]
   },
   {
     "id": 5,
@@ -356,6 +391,9 @@
     "category": "web",
     "image": "images/projects/igr204.png",
     "repo": "https://github.com/lisarosilio/igr204-Mini-Project",
-    "description": "An academic data visualization project completed as part of the IGR204 course at Télécom Paris. The project explores various techniques for visualizing complex datasets through interactive charts, graphs, and dashboards. Built using Python's data science stack including Pandas, Matplotlib, and Plotly, the project demonstrates best practices in data storytelling and visual analytics. Features include exploratory data analysis, interactive visualizations, and insightful statistical representations that reveal patterns and trends in the underlying data."
+    "description": "An academic data visualization project completed as part of the IGR204 course at Télécom Paris. The project explores various techniques for visualizing complex datasets through interactive charts, graphs, and dashboards. Built using Python's data science stack including Pandas, Matplotlib, and Plotly, the project demonstrates best practices in data storytelling and visual analytics. Features include exploratory data analysis, interactive visualizations, and insightful statistical representations that reveal patterns and trends in the underlying data.",
+    "interests": [
+      "Visualization"
+    ]
   }
 ]

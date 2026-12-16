@@ -15,6 +15,12 @@ html {
   scroll-behavior: smooth;
 }
 
+:root {
+  --fast: 0.14s;
+  --normal: 0.24s;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 body {
   background: #fff;
   color: #111;
@@ -101,6 +107,32 @@ button {
   color: #000;
 }
 
+.site-interests {
+  font-style: italic;
+}
+
+.interest {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.interest:hover {
+  text-decoration-style: solid;
+}
+
+.interest[aria-pressed="true"] {
+  background: #111;
+  color: #fff;
+  text-decoration: none;
+}
+
 .site-links {
   display: flex;
   align-items: center;
@@ -163,6 +195,7 @@ button {
   cursor: pointer;
   align-items: flex-start;
   position: relative;
+  transition: opacity var(--normal) var(--ease);
 }
 
 
@@ -180,11 +213,35 @@ button {
   object-fit: cover;
   display: block;
   filter: grayscale(20%);
-  transition: filter 0.2s;
+  transition: filter var(--normal) var(--ease);
 }
 
 .project-row:hover .project-row-thumb img {
   filter: grayscale(0%);
+}
+
+/* Projects outside the chosen interest step back. */
+.project-row.is-dimmed {
+  opacity: 0.2;
+}
+
+/* Hover focus: the other projects step back. */
+@media (hover: hover) {
+  .project-list:hover .project-row:not(:hover) {
+    opacity: 0.35;
+  }
+
+  .project-list:hover .project-row:not(:hover) .project-row-thumb img {
+    filter: grayscale(100%);
+  }
+
+  .project-list:hover .project-row.is-dimmed:not(:hover) {
+    opacity: 0.2;
+  }
+
+  .project-row.is-dimmed:hover {
+    opacity: 1;
+  }
 }
 
 .project-row-thumb-placeholder {

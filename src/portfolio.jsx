@@ -1,4 +1,4 @@
-import { useState, useLayoutEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { BrowserRouter as Router, Routes, Route, useNavigate, useParams } from 'react-router-dom'
 import './index.css';
 import projects from './projects.json';
@@ -120,6 +120,11 @@ function runFrame(now) {
   frameRequest = running.size ? requestAnimationFrame(runFrame) : 0;
 }
 
+function startAnimation(animation) {
+  running.add(animation);
+  frameRequest ||= requestAnimationFrame(runFrame);
+}
+
 // Calls draw(progress, originalText) for each text node in `element`, then restores the text.
 function animateText(element, duration, draw) {
   // Restore the text first if it is still moving, or the random characters would be saved as the text.
@@ -143,8 +148,7 @@ function animateText(element, duration, draw) {
       nodes.forEach(({ node, text }) => { node.data = text; });
     },
   };
-  running.add(animation);
-  frameRequest ||= requestAnimationFrame(runFrame);
+  startAnimation(animation);
   return animation;
 }
 
@@ -219,7 +223,7 @@ function ScrambleText({ text, delay, interactive = true }) {
   return (
     <span onMouseEnter={scramble} style={{ position: 'relative', display: 'inline-block' }}>
       <span style={{ visibility: 'hidden' }}>{text}</span>
-      <span ref={ref} style={{ position: 'absolute', left: 0, top: 0 }}>{text}</span>
+      <span ref={ref} data-scramble style={{ position: 'absolute', left: 0, top: 0 }}>{text}</span>
     </span>
   );
 }
@@ -236,8 +240,102 @@ function makeScatterReveal() {
     Array.from(text, (char, i) => (char === '\n' || progress >= revealAt[i] ? char : ' ')).join('');
 }
 
+// ─── Living portrait ──────────────────────────────
+// Characters near the pointer flicker, and a soft wave crosses the portrait now and then.
+const RIPPLE_CHARS = '.:-=+*#%@';
+const RIPPLE_RADIUS_PX = 16;
+const RIPPLE_DECAY = 0.86;
+const WAVE_EVERY_MS = 9000;
+const WAVE_MS = 1100;
+
+function usePortraitRipple(ref, text) {
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const span = ref.current;
+    const node = span.firstChild;
+    const lines = text.split('\n');
+    const columns = Math.max(...lines.map(line => line.length));
+
+    // Every visible character, with its place in the text and in the grid.
+    const cells = [];
+    let index = 0;
+    lines.forEach((line, row) => {
+      for (let col = 0; col < line.length; col++, index++) {
+        if (line[col] !== ' ') cells.push({ index, col, row });
+      }
+      index++; // the line break
+    });
+    const heat = new Float32Array(cells.length); // 0 = still, 1 = flickers on every frame
+    let waveStartedAt = null;
+
+    const ripple = {
+      step(now) {
+        // The load animation owns the text until it ends.
+        for (const other of running) if (other.element === span) return;
+
+        if (waveStartedAt !== null) {
+          const progress = (now - waveStartedAt) / WAVE_MS;
+          if (progress >= 1) waveStartedAt = null;
+          else {
+            const front = progress * (columns + 40) - 4;
+            cells.forEach(({ col, row }, i) => {
+              if (Math.abs(col + row * 0.35 - front) < 2) heat[i] = Math.max(heat[i], 0.45);
+            });
+          }
+        }
+
+        const chars = text.split('');
+        let active = waveStartedAt !== null;
+        for (let i = 0; i < heat.length; i++) {
+          if (heat[i] < 0.03) continue;
+          active = true;
+          if (Math.random() < heat[i]) {
+            chars[cells[i].index] = RIPPLE_CHARS[Math.floor(Math.random() * RIPPLE_CHARS.length)];
+          }
+          heat[i] *= RIPPLE_DECAY;
+        }
+        node.data = chars.join('');
+        if (!active) ripple.stop();
+      },
+      stop() {
+        running.delete(ripple);
+        heat.fill(0);
+        node.data = text;
+      },
+    };
+
+    const onPointerMove = (event) => {
+      const box = span.getBoundingClientRect();
+      const cellWidth = box.width / columns;
+      const cellHeight = box.height / lines.length;
+      const x = event.clientX - box.left;
+      const y = event.clientY - box.top;
+      cells.forEach(({ col, row }, i) => {
+        const distance = Math.hypot((col + 0.5) * cellWidth - x, (row + 0.5) * cellHeight - y);
+        if (distance < RIPPLE_RADIUS_PX) heat[i] = Math.max(heat[i], 1 - distance / RIPPLE_RADIUS_PX);
+      });
+      startAnimation(ripple);
+    };
+
+    const waveTimer = setInterval(() => {
+      const { top, bottom } = span.getBoundingClientRect();
+      if (document.hidden || bottom < 0 || top > window.innerHeight) return;
+      waveStartedAt = performance.now();
+      startAnimation(ripple);
+    }, WAVE_EVERY_MS);
+
+    span.addEventListener('pointermove', onPointerMove);
+    return () => {
+      clearInterval(waveTimer);
+      span.removeEventListener('pointermove', onPointerMove);
+      ripple.stop();
+    };
+  }, [ref, text]);
+}
+
 function ScatterReveal({ text, delay = 0 }) {
   const ref = useEnterAnimation(delay, makeScatterReveal);
+  usePortraitRipple(ref, text);
   return <span ref={ref}>{text}</span>;
 }
 
@@ -302,6 +400,12 @@ export default function Portfolio() {
   );
 }
 
+const INTERESTS = ['Interaction Design', 'Human-AI Interaction', 'Visualization', 'UX'];
+
+// The chosen interest stays when the visitor opens a project and comes back.
+let savedInterest = null;
+const saveInterest = (interest) => { savedInterest = interest; };
+
 // Where the visitor was in the project list, so "Back" returns to the same place.
 let homeScrollY = 0;
 const saveHomeScroll = () => { homeScrollY = window.scrollY; };
@@ -312,6 +416,21 @@ function HomePage() {
   useLayoutEffect(() => {
     if (homeScrollY) window.scrollTo({ top: homeScrollY, behavior: 'instant' });
   }, []);
+
+  const [interest, setInterest] = useState(() => savedInterest);
+  const listRef = useRef(null);
+
+  const toggleInterest = (name) => {
+    const next = interest === name ? null : name;
+    saveInterest(next);
+    setInterest(next);
+    if (!next) return;
+    // The titles of the matching projects scramble once.
+    requestAnimationFrame(() => {
+      listRef.current.querySelectorAll('.project-row:not(.is-dimmed) .project-row-title [data-scramble]')
+        .forEach(title => animateText(title, HOVER_SCRAMBLE_MS, drawHoverScramble));
+    });
+  };
 
   const openProject = (id) => {
     saveHomeScroll();
@@ -337,7 +456,17 @@ function HomePage() {
             <br /><ScrambleText text="Outside of research, I'm a former competitive " delay={65} interactive={false} /><RubikText text="speedcuber" /> <ScrambleText text="and a lifelong tennis player." delay={75} interactive={false} />
           </p><br />
 
-            <p><i><ScrambleText text="*Interests: Interaction Design, Human-AI Interaction, Visualization, UX" delay={85} interactive={false} /></i></p>
+            <p className="site-interests">
+              <ScrambleText text="*Interests: " delay={85} interactive={false} />
+              {INTERESTS.map((name, i) => (
+                <span key={name}>
+                  {i > 0 && ', '}
+                  <button type="button" className="interest" aria-pressed={interest === name} onClick={() => toggleInterest(name)}>
+                    <ScrambleText text={name} delay={85 + i * 10} interactive={false} />
+                  </button>
+                </span>
+              ))}
+            </p>
             <br />
 
           <nav className="site-links">
@@ -353,9 +482,9 @@ function HomePage() {
       <main>
         <h2 className="projects-heading"><ScrambleText text="Projects" delay={100} /></h2>
 
-        <ul className="project-list">
+        <ul className="project-list" ref={listRef}>
           {projects.map((project, i) => (
-            <ProjectRow key={project.id} project={project} onClick={() => openProject(project.id)} baseDelay={100 + i * 40} eager={i < 3} />
+            <ProjectRow key={project.id} project={project} dimmed={interest !== null && !project.interests.includes(interest)} onClick={() => openProject(project.id)} baseDelay={100 + i * 40} eager={i < 3} />
           ))}
         </ul>
       </main>
@@ -363,11 +492,11 @@ function HomePage() {
   );
 }
 
-function ProjectRow({ project, onClick, baseDelay, eager }) {
+function ProjectRow({ project, dimmed, onClick, baseDelay, eager }) {
   const [imageError, setImageError] = useState(false);
 
   return (
-    <li className="project-row" onClick={onClick}>
+    <li className={dimmed ? 'project-row is-dimmed' : 'project-row'} onClick={onClick}>
       <div className="project-row-thumb">
         {imageError || !project.image ? (
           <div className="project-row-thumb-placeholder">
