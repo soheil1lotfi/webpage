@@ -1,0 +1,247 @@
+{
+  "images/projects/MVC-architecture.png": {
+    "name": "MVC-architecture-a57234e5",
+    "widths": [
+      480,
+      502
+    ],
+    "width": 502,
+    "height": 363
+  },
+  "images/projects/avangad.png": {
+    "name": "avangad-db71f381",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 1920,
+    "height": 1080
+  },
+  "images/projects/cursor-tracker.png": {
+    "name": "cursor-tracker-381f37e3",
+    "widths": [
+      480,
+      960,
+      1200
+    ],
+    "width": 1200,
+    "height": 600
+  },
+  "images/projects/eeg-design/p2_img1.png": {
+    "name": "p2_img1-b25f6dc1",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 2339,
+    "height": 1654
+  },
+  "images/projects/eeg-design/p4_img1.png": {
+    "name": "p4_img1-3bb8f5e6",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 3309,
+    "height": 4678
+  },
+  "images/projects/gestural-interaction.png": {
+    "name": "gestural-interaction-3daa81b5",
+    "widths": [
+      480,
+      613
+    ],
+    "width": 613,
+    "height": 514
+  },
+  "images/projects/igr204.png": {
+    "name": "igr204-009b2248",
+    "widths": [
+      480,
+      960,
+      1200
+    ],
+    "width": 1200,
+    "height": 600
+  },
+  "images/projects/inshift.png": {
+    "name": "inshift-63a3f06c",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 1920,
+    "height": 1080
+  },
+  "images/projects/junglemall.png": {
+    "name": "junglemall-ae10f0cd",
+    "widths": [
+      480,
+      960,
+      1046
+    ],
+    "width": 1046,
+    "height": 601
+  },
+  "images/projects/llm-physviz.png": {
+    "name": "llm-physviz-21594e7f",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 2048,
+    "height": 1481
+  },
+  "images/projects/mr-course/chair-prop.jpg": {
+    "name": "chair-prop-774aff76",
+    "widths": [
+      480,
+      904
+    ],
+    "width": 904,
+    "height": 1200
+  },
+  "images/projects/mr-course/demo.gif": {
+    "name": "demo-8b67d58c",
+    "widths": [
+      480,
+      560
+    ],
+    "width": 560,
+    "height": 315
+  },
+  "images/projects/mr-course/p2-slide-02.jpg": {
+    "name": "p2-slide-02-7ffa8e61",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 2000,
+    "height": 1125
+  },
+  "images/projects/mr-course/p2-slide-04.jpg": {
+    "name": "p2-slide-04-6b249fce",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 2000,
+    "height": 1125
+  },
+  "images/projects/mr-course/p2-slide-05.jpg": {
+    "name": "p2-slide-05-47cf353e",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 2000,
+    "height": 1125
+  },
+  "images/projects/mr-course/p2-slide-06.jpg": {
+    "name": "p2-slide-06-50db1a35",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 2000,
+    "height": 1125
+  },
+  "images/projects/mr-course/p3-slide-01.jpg": {
+    "name": "p3-slide-01-fe21add0",
+    "widths": [
+      480,
+      960,
+      1500
+    ],
+    "width": 1500,
+    "height": 844
+  },
+  "images/projects/mr-course/p3-slide-04.jpg": {
+    "name": "p3-slide-04-3a366c4a",
+    "widths": [
+      480,
+      960,
+      1500
+    ],
+    "width": 1500,
+    "height": 844
+  },
+  "images/projects/mr-course/p3-slide-05.jpg": {
+    "name": "p3-slide-05-02778b0a",
+    "widths": [
+      480,
+      960,
+      1500
+    ],
+    "width": 1500,
+    "height": 844
+  },
+  "images/projects/mr-course/p3-slide-09.jpg": {
+    "name": "p3-slide-09-b21615f9",
+    "widths": [
+      480,
+      960,
+      1500
+    ],
+    "width": 1500,
+    "height": 844
+  },
+  "images/projects/mr-course/p3-slide-13.jpg": {
+    "name": "p3-slide-13-04bdd2da",
+    "widths": [
+      480,
+      960,
+      1500
+    ],
+    "width": 1500,
+    "height": 844
+  },
+  "images/projects/plate-detection.png": {
+    "name": "plate-detection-3a6b1990",
+    "widths": [
+      480,
+      516
+    ],
+    "width": 516,
+    "height": 393
+  },
+  "images/projects/private-spaces/features.jpg": {
+    "name": "features-ef30e42a",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 3600,
+    "height": 2025
+  },
+  "images/projects/private-spaces/figure.jpg": {
+    "name": "figure-e0b5d2de",
+    "widths": [
+      480,
+      960,
+      1315
+    ],
+    "width": 1315,
+    "height": 880
+  },
+  "images/projects/private-spaces/private-mode.jpg": {
+    "name": "private-mode-f3193878",
+    "widths": [
+      480,
+      960,
+      1600
+    ],
+    "width": 3600,
+    "height": 2025
+  }
+}

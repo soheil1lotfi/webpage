@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useLayoutEffect, useRef, useCallback } from 'react'
 import { BrowserRouter as Router, Routes, Route, useNavigate, useParams } from 'react-router-dom'
 import './index.css';
 import projects from './projects.json';
+import optimizedImages from './optimized-images.json';
 
 const ASCII_ART = `                                                                                                    
                                                                                                     
@@ -70,149 +71,174 @@ function renderInline(text) {
   });
 }
 
+const BASE_URL = import.meta.env.BASE_URL || '/';
+
 const getImageUrl = (path) => {
-  if (!path) return '';
   if (path.startsWith('http://') || path.startsWith('https://')) return path;
-  const base = import.meta.env.BASE_URL || '/';
-  const cleanPath = path.startsWith('/') ? path.slice(1) : path;
-  return `${base}${cleanPath}`;
+  return BASE_URL + path.replace(/^\//, '');
 };
 
-const SCRAMBLE_CHARS = '_1/0X#';
-const activeScrambleStop = { current: null };
-
-function useScramble(text, startBlank = false) {
-  const [display, setDisplay] = useState(startBlank ? '' : text);
-  const [isScrambling, setIsScrambling] = useState(false);
-  const intervalRef = useRef(null);
-  const iterRef = useRef(0);
-  const revealTimesRef = useRef(null);
-
-  const start = useCallback((skipMutex, scattered = false) => {
-    const solo = skipMutex !== true;
-    const loadMode = !solo;
-
-    if (solo && activeScrambleStop.current) activeScrambleStop.current();
-
-    iterRef.current = 0;
-    setIsScrambling(true);
-
-    if (scattered && loadMode) {
-      revealTimesRef.current = text.split('').map(char =>
-        (char === ' ' || char === '\n' || char.charCodeAt(0) > 127) ? -1 : Math.random() * text.length
-      );
-    } else {
-      revealTimesRef.current = null;
-    }
-
-    setDisplay(text.split('').map(char => {
-      if (char === ' ' || char === '\n' || char.charCodeAt(0) > 127) return char;
-      return SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
-    }).join(''));
-    clearInterval(intervalRef.current);
-
-    if (solo) {
-      activeScrambleStop.current = () => {
-        clearInterval(intervalRef.current);
-        setDisplay(text);
-        setIsScrambling(false);
-      };
-    }
-
-    const step = text.length / 40;
-    intervalRef.current = setInterval(() => {
-      const iter = iterRef.current;
-      const revealTimes = revealTimesRef.current;
-      setDisplay(
-        text.split('').map((char, i) => {
-          if (char === ' ' || char === '\n' || char.charCodeAt(0) > 127) return char;
-          const revealed = revealTimes ? iter >= revealTimes[i] : i < Math.floor(iter);
-          if (revealed) return char;
-          if (loadMode) return SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
-          const prob = Math.max(0, 1 - (i - iter) / text.length);
-          if (Math.random() < prob) return SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
-          return char;
-        }).join('')
-      );
-      iterRef.current += step;
-      if (iterRef.current > text.length) {
-        clearInterval(intervalRef.current);
-        setDisplay(text);
-        setIsScrambling(false);
-        if (solo) activeScrambleStop.current = null;
-      }
-    }, 20);
-  }, [text]);
-
-  return { display, start, isScrambling };
+// Uses the small WebP versions from `npm run images`, or the original file if there are none.
+function ProjectImage({ src, alt, sizes, eager = false, onError }) {
+  const optimized = optimizedImages[src.replace(/^\//, '')];
+  const url = (width) => `${BASE_URL}images/optimized/${optimized.name}-${width}.webp`;
+  return (
+    <img
+      {...(optimized && {
+        sizes,
+        srcSet: optimized.widths.map(w => `${url(w)} ${w}w`).join(', '),
+        width: optimized.width,
+        height: optimized.height,
+      })}
+      loading={eager ? 'eager' : 'lazy'}
+      fetchPriority={eager ? 'high' : 'auto'}
+      decoding="async"
+      src={optimized ? url(optimized.widths.at(-1)) : getImageUrl(src)}
+      alt={alt}
+      onError={onError}
+    />
+  );
 }
 
-function ScrambleText({ text, delay, interactive = true, scattered = false }) {
-  const { display, start } = useScramble(text, delay != null);
+// ─── Text animation ───────────────────────────────
+// All animations share one requestAnimationFrame loop and write to the text nodes directly,
+// so React does not render again on every frame.
+const SCRAMBLE_CHARS = '_1/0X#';
+const LOAD_SCRAMBLE_MS = 450;
+const HOVER_SCRAMBLE_MS = 800;
+const FRAME_MS = 20;
 
-  useEffect(() => {
-    if (delay == null) return;
-    const t = setTimeout(() => start(true, scattered), delay);
-    return () => clearTimeout(t);
-  }, [delay, start, scattered]);
+const running = new Set();
+let frameRequest = 0;
+let lastFrameAt = 0;
 
-  if (!interactive) {
-    return <span>{display}</span>;
+function runFrame(now) {
+  if (now - lastFrameAt >= FRAME_MS - 2) {
+    lastFrameAt = now;
+    running.forEach(animation => animation.step(now));
   }
+  frameRequest = running.size ? requestAnimationFrame(runFrame) : 0;
+}
+
+// Calls draw(progress, originalText) for each text node in `element`, then restores the text.
+function animateText(element, duration, draw) {
+  // Restore the text first if it is still moving, or the random characters would be saved as the text.
+  running.forEach(other => { if (other.element === element) other.stop(); });
+
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push({ node: walker.currentNode, text: walker.currentNode.data });
+
+  let startedAt = null;
+  const animation = {
+    element,
+    step(now) {
+      startedAt ??= now;
+      const progress = (now - startedAt) / duration;
+      if (progress >= 1) return animation.stop();
+      nodes.forEach(({ node, text }) => { node.data = draw(progress, text); });
+    },
+    stop() {
+      running.delete(animation);
+      nodes.forEach(({ node, text }) => { node.data = text; });
+    },
+  };
+  running.add(animation);
+  frameRequest ||= requestAnimationFrame(runFrame);
+  return animation;
+}
+
+const randomChar = () => SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
+const isFixedChar = (char) => char === ' ' || char === '\n' || char.charCodeAt(0) > 127;
+
+function drawLoadScramble(progress, text) {
+  const revealed = Math.floor(progress * text.length);
+  let out = text.slice(0, revealed);
+  for (let i = revealed; i < text.length; i++) out += isFixedChar(text[i]) ? text[i] : randomChar();
+  return out;
+}
+
+function drawHoverScramble(progress, text) {
+  const iter = progress * text.length;
+  return Array.from(text, (char, i) => {
+    if (isFixedChar(char) || i < Math.floor(iter)) return char;
+    return Math.random() < 1 - (i - iter) / text.length ? randomChar() : char;
+  }).join('');
+}
+
+// New elements wait here, so that all positions are read together before anything is changed.
+let entering = [];
+
+function startEntering() {
+  const batch = entering;
+  entering = [];
+  const visible = batch.filter(({ element }) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return bottom > 0 && top < window.innerHeight;
+  });
+  visible.forEach(entry => {
+    entry.element.style.visibility = 'hidden';
+    entry.timer = setTimeout(() => {
+      entry.element.style.visibility = '';
+      entry.animation = animateText(entry.element, LOAD_SCRAMBLE_MS, entry.draw);
+    }, entry.delay);
+  });
+}
+
+// Plays the load animation once. Text outside the viewport is shown immediately.
+function useEnterAnimation(delay, makeDraw) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    if (delay == null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const entry = { element: ref.current, delay, draw: makeDraw() };
+    if (entering.push(entry) === 1) queueMicrotask(startEntering);
+    return () => {
+      entering = entering.filter(other => other !== entry);
+      clearTimeout(entry.timer);
+      entry.animation?.stop();
+      entry.element.style.visibility = '';
+    };
+  }, [delay, makeDraw]);
+  return ref;
+}
+
+const makeLoadScramble = () => drawLoadScramble;
+let hoverAnimation = null;
+
+function ScrambleText({ text, delay, interactive = true }) {
+  const ref = useEnterAnimation(delay, makeLoadScramble);
+
+  if (!interactive) return <span ref={ref}>{text}</span>;
+
+  // Only one element scrambles on hover at a time.
+  const scramble = () => {
+    hoverAnimation?.stop();
+    hoverAnimation = animateText(ref.current, HOVER_SCRAMBLE_MS, drawHoverScramble);
+  };
 
   return (
-    <span onMouseEnter={start} style={{ position: 'relative', display: 'inline-block' }}>
+    <span onMouseEnter={scramble} style={{ position: 'relative', display: 'inline-block' }}>
       <span style={{ visibility: 'hidden' }}>{text}</span>
-      <span style={{ position: 'absolute', left: 0, top: 0 }}>{display}</span>
+      <span ref={ref} style={{ position: 'absolute', left: 0, top: 0 }}>{text}</span>
     </span>
   );
 }
 
-function ScrambleParagraph({ text, delay, className }) {
-  const { display, start, isScrambling } = useScramble(text, true);
-  useEffect(() => {
-    const t = setTimeout(() => start(true), delay ?? 0);
-    return () => clearTimeout(t);
-  }, [delay, start]);
-  return (
-    <p className={className}>
-      {isScrambling ? display : (display ? renderInline(text) : '')}
-    </p>
-  );
+function ScrambleParagraph({ text, delay = 0, className }) {
+  const ref = useEnterAnimation(delay, makeLoadScramble);
+  return <p ref={ref} className={className}>{renderInline(text)}</p>;
+}
+
+// Reveals the real characters in a random order.
+function makeScatterReveal() {
+  const revealAt = Array.from(ASCII_ART, () => Math.random());
+  return (progress, text) =>
+    Array.from(text, (char, i) => (char === '\n' || progress >= revealAt[i] ? char : ' ')).join('');
 }
 
 function ScatterReveal({ text, delay = 0 }) {
-  const [display, setDisplay] = useState(() =>
-    text.split('').map(c => (c === '\n' || c === ' ') ? c : ' ').join('')
-  );
-
-  useEffect(() => {
-    let timeout, interval;
-    timeout = setTimeout(() => {
-      const chars = text.split('');
-      const len = chars.length;
-      const revealTimes = chars.map(c =>
-        (c === ' ' || c === '\n') ? -1 : Math.random() * len
-      );
-      let iter = 0;
-      const step = len / 40;
-      interval = setInterval(() => {
-        iter += step;
-        if (iter > len) {
-          clearInterval(interval);
-          setDisplay(text);
-          return;
-        }
-        setDisplay(chars.map((c, i) => {
-          if (c === ' ' || c === '\n') return c;
-          return iter >= revealTimes[i] ? c : ' ';
-        }).join(''));
-      }, 20);
-    }, delay);
-    return () => { clearTimeout(timeout); clearInterval(interval); };
-  }, [delay, text]);
-
-  return <span>{display}</span>;
+  const ref = useEnterAnimation(delay, makeScatterReveal);
+  return <span ref={ref}>{text}</span>;
 }
 
 const RUBIK_COLORS = ['#FF5555', '#FF9B00', '#4A90E2', '#50C878', '#FFE84D', '#FFFFFF'];
@@ -276,49 +302,60 @@ export default function Portfolio() {
   );
 }
 
+// Where the visitor was in the project list, so "Back" returns to the same place.
+let homeScrollY = 0;
+const saveHomeScroll = () => { homeScrollY = window.scrollY; };
+
 function HomePage() {
   const navigate = useNavigate();
+
+  useLayoutEffect(() => {
+    if (homeScrollY) window.scrollTo({ top: homeScrollY, behavior: 'instant' });
+  }, []);
+
+  const openProject = (id) => {
+    saveHomeScroll();
+    navigate(`/project/${id}`);
+  };
 
   return (
     <div className="page">
       <header className="site-header">
         <h1 className="site-name"><ScrambleText text="Soheil Lotfi" delay={0} /></h1>
         <div className="site-header-top">
-          <pre className="ascii-portrait"><ScatterReveal text={ASCII_ART} delay={50} /></pre>
+          <pre className="ascii-portrait"><ScatterReveal text={ASCII_ART} delay={30} /></pre>
           <p className="site-bio">
-            <ScrambleText text="MSc student at " delay={80} interactive={false} />
+            <ScrambleText text="MSc graduate, with high honors, of " delay={40} interactive={false} />
             <a href="https://www.ip-paris.fr/" target="_blank" rel="noopener noreferrer">
-              <ScrambleText text="Institut Polytechnique de Paris" delay={90} interactive={false} />
+              <ScrambleText text="Institut Polytechnique de Paris" delay={45} interactive={false} />
             </a>{' '}
-            <ScrambleText text="working at the intersection of HCI and AI. My research interests center on two threads: how AI is redrawing the boundaries of interaction — as more tasks get delegated to models, where does the human role go, and how do we design for that shift — and how sustained AI use quietly reshapes human cognition, and whether we can design systems that push back against that. Currently interning at " delay={100} interactive={false} />
+            <ScrambleText text="— working at the intersection of HCI and AI. My research interests center on two threads: how AI is redrawing the boundaries of interaction — as more tasks get delegated to models, where does the human role go, and how do we design for that shift — and how sustained AI use quietly reshapes human cognition, and whether we can design systems that push back against that. I did my research internship at " delay={50} interactive={false} />
             <a href="https://www.lisn.upsaclay.fr/" target="_blank" rel="noopener noreferrer">
-              <ScrambleText text="LISN–CNRS" delay={110} interactive={false} />
+              <ScrambleText text="LISN–CNRS" delay={55} interactive={false} />
             </a>
-            <ScrambleText text=", building a collaborative AI platform for French Sign Language with the Deaf community." delay={120} interactive={false} />
-            <br /><ScrambleText text="Outside of research, I'm a former competitive " delay={135} interactive={false} /><RubikText text="speedcuber" /> <ScrambleText text="and a lifelong tennis player." delay={155} interactive={false} />
+            <ScrambleText text=", working on a collaborative AI platform for French Sign Language with the Deaf community." delay={60} interactive={false} />
+            <br /><ScrambleText text="Outside of research, I'm a former competitive " delay={65} interactive={false} /><RubikText text="speedcuber" /> <ScrambleText text="and a lifelong tennis player." delay={75} interactive={false} />
           </p><br />
 
-            <p><i><ScrambleText text="*Interests: Interaction Design, Human-AI Interaction, Visualization, UX" delay={170} interactive={false} /></i></p>
+            <p><i><ScrambleText text="*Interests: Interaction Design, Human-AI Interaction, Visualization, UX" delay={85} interactive={false} /></i></p>
             <br />
-            <span className="phd-badge"><ScrambleText text="Actively looking for a job position" delay={190} interactive={false} /></span>
-            <br /><br />
 
           <nav className="site-links">
             <a href="https://www.linkedin.com/in/soheil-lotfi" target="_blank" rel="noopener noreferrer">
-              <ScrambleText text="LinkedIn ↗" delay={300} />
+              <ScrambleText text="LinkedIn ↗" delay={120} />
             </a>
             <span className="site-links-sep">·</span>
-            <a href="mailto:soheil.lotfi@ip-paris.fr"><ScrambleText text="Contact" delay={450} /></a>
+            <a href="mailto:soheil.lotfi@ip-paris.fr"><ScrambleText text="Contact" delay={140} /></a>
           </nav>
         </div>
       </header>
 
       <main>
-        <h2 className="projects-heading"><ScrambleText text="Projects" delay={200} /></h2>
+        <h2 className="projects-heading"><ScrambleText text="Projects" delay={100} /></h2>
 
         <ul className="project-list">
           {projects.map((project, i) => (
-            <ProjectRow key={project.id} project={project} onClick={() => navigate(`/project/${project.id}`)} baseDelay={200 + i * 100} />
+            <ProjectRow key={project.id} project={project} onClick={() => openProject(project.id)} baseDelay={100 + i * 40} eager={i < 3} />
           ))}
         </ul>
       </main>
@@ -326,18 +363,26 @@ function HomePage() {
   );
 }
 
-function ProjectRow({ project, onClick, baseDelay }) {
+function ProjectRow({ project, onClick, baseDelay, eager }) {
   const [imageError, setImageError] = useState(false);
 
   return (
     <li className="project-row" onClick={onClick}>
       <div className="project-row-thumb">
-        {imageError ? (
-          <div className="project-row-thumb-placeholder" />
+        {imageError || !project.image ? (
+          <div className="project-row-thumb-placeholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+              <rect x="3" y="4.5" width="18" height="15" />
+              <circle cx="8" cy="9.5" r="1.5" />
+              <path d="M3 17l5.5-4.5 3.5 3 4-4.5 5 5" />
+            </svg>
+          </div>
         ) : (
-          <img
-            src={getImageUrl(project.image)}
+          <ProjectImage
+            src={project.image}
             alt={project.title}
+            sizes="(max-width: 640px) 100vw, 215px"
+            eager={eager}
             onError={() => setImageError(true)}
           />
         )}
@@ -361,8 +406,8 @@ function ProjectDetailPage() {
 
   const project = projects.find(p => p.id === parseInt(projectId));
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, [projectId]);
 
   if (!project) {
@@ -380,16 +425,18 @@ function ProjectDetailPage() {
 
       <article className="project-article">
         <header className="project-article-header">
-          <p className="project-article-meta"><ScrambleText text={`${project.year} · ${project.tags.join(' · ')}`} delay={60} interactive={false} /></p>
-          <h1 className="project-article-title"><ScrambleText text={project.title} delay={120} interactive={false} /></h1>
-          <p className="project-article-subtitle"><ScrambleText text={project.subtitle} delay={200} interactive={false} /></p>
+          <p className="project-article-meta"><ScrambleText text={`${project.year} · ${project.tags.join(' · ')}`} delay={20} interactive={false} /></p>
+          <h1 className="project-article-title"><ScrambleText text={project.title} delay={40} interactive={false} /></h1>
+          <p className="project-article-subtitle"><ScrambleText text={project.subtitle} delay={70} interactive={false} /></p>
         </header>
 
-        {!imageError && (
+        {project.image && !imageError && (
           <div className="project-article-image">
-            <img
-              src={getImageUrl(project.image)}
+            <ProjectImage
+              src={project.image}
               alt={project.title}
+              sizes="(max-width: 640px) 100vw, 560px"
+              eager
               onError={() => setImageError(true)}
             />
           </div>
@@ -398,18 +445,18 @@ function ProjectDetailPage() {
         <div className="project-article-body">
           {project.sections ? (
             project.sections.map((s, i) => {
-              const d = 300 + i * 200;
+              const d = 100 + i * 60;
               return (
                 <div key={i} className="project-section">
                   {s.heading && <h2 className="project-section-heading"><ScrambleText text={s.heading} delay={d} interactive={false} /></h2>}
-                  {s.subheading && <h3 className="project-section-subheading"><ScrambleText text={s.subheading} delay={d + 40} interactive={false} /></h3>}
+                  {s.subheading && <h3 className="project-section-subheading"><ScrambleText text={s.subheading} delay={d + 15} interactive={false} /></h3>}
                   {s.body && s.body.split('\n\n').map((para, j) => (
-                    <ScrambleParagraph key={j} text={para} delay={d + 80 + j * 60} />
+                    <ScrambleParagraph key={j} text={para} delay={d + 30 + j * 30} />
                   ))}
                   {s.image && (
                     <div className="project-section-image">
-                      <img src={getImageUrl(s.image)} alt={s.heading || ''} />
-                      {s.caption && <ScrambleParagraph text={s.caption} delay={d + 120} className="project-section-caption" />}
+                      <ProjectImage src={s.image} alt={s.heading || ''} sizes="(max-width: 640px) 100vw, 560px" />
+                      {s.caption && <ScrambleParagraph text={s.caption} delay={d + 50} className="project-section-caption" />}
                     </div>
                   )}
                 </div>
@@ -417,7 +464,7 @@ function ProjectDetailPage() {
             })
           ) : (
             project.description.split('\n\n').map((para, i) => (
-              <ScrambleParagraph key={i} text={para} delay={300 + i * 100} />
+              <ScrambleParagraph key={i} text={para} delay={100 + i * 40} />
             ))
           )}
         </div>
@@ -426,17 +473,17 @@ function ProjectDetailPage() {
           <div className="project-article-links">
             {project.repo && (
               <a href={project.repo} target="_blank" rel="noopener noreferrer">
-                <ScrambleText text="View on GitHub ↗" delay={280} />
+                <ScrambleText text="View on GitHub ↗" delay={100} />
               </a>
             )}
             {project.weblog && (
               <a href={project.weblog} target="_blank" rel="noopener noreferrer">
-                <ScrambleText text="Our Course Weblog ↗" delay={280} />
+                <ScrambleText text="Our Course Weblog ↗" delay={100} />
               </a>
             )}
             {project.notion && (
               <a href={project.notion} target="_blank" rel="noopener noreferrer">
-                <ScrambleText text="View Case Study ↗" delay={320} />
+                <ScrambleText text="View Case Study ↗" delay={120} />
               </a>
             )}
           </div>

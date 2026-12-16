@@ -14,15 +14,15 @@
     "category": "ai",
     "sections": [
       {
-        "body": "This is my ongoing second-year research internship at LISN–CNRS, supervised by Dr. Jules Françoise and Dr. Baptiste Caramiaux, in close collaboration with Sign'Maths — an organization that develops mathematical resources in French Sign Language (LSF).\n\nThe project addresses a concrete gap: existing sign language lexicons are sparse, especially in specialized domains like mathematics, and the tools that exist for sign search and creation were not designed with or for the Deaf community. The goal is to build a collaborative AI platform where Deaf teachers can collect new signs, teach a model new vocabulary, and interact with a recognition system — all natively in LSF, without going through a hearing intermediary."
+        "body": "This was my second-year research internship at LISN–CNRS, supervised by Dr. Jules Françoise and Dr. Baptiste Caramiaux, in close collaboration with Sign'Maths — an organization that develops mathematical resources in French Sign Language (LSF).\n\nThe project addresses a concrete gap: existing sign language lexicons are sparse, especially in specialized domains like mathematics, and the tools that exist for sign search and creation were not designed with or for the Deaf community. The goal is to build a collaborative AI platform where Deaf teachers can collect new signs, teach a model new vocabulary, and interact with a recognition system — all natively in LSF, without going through a hearing intermediary."
       },
       {
         "heading": "The Research Question",
         "body": "How do you design a system where the people who know the language are also the ones who train the model?\n\nThis is the core tension the project sits in. Standard machine learning pipelines assume a separation between data labelers and model trainers, with researchers as the intermediaries. Here, the aim is to collapse that separation — making the Deaf teachers themselves the agents of the system's knowledge. The interaction paradigm we're grounding this in is Interactive Machine Teaching (IMT): a framework where users leverage their natural teaching abilities to iteratively guide and correct a model, rather than passively annotating data."
       },
       {
-        "heading": "What I've Done So Far",
-        "body": "The project is structured in phases. In the first phase, I contributed to a literature review motivating the need for such systems on both cultural and technical grounds — covering prior work on sign language recognition, participatory AI, and IMT. I also ran an analysis of pre-trained pose encoders on the targeted data (LSF signs extracted as keypoint sequences), which informed the technical direction of the system.\n\nI am currently contributing to a formative study with the Deaf and Hard of Hearing community. This involves participatory observation and semi-structured interviews with Deaf teachers and Sign'Maths collaborators to understand their existing workflows, the friction points in current sign search tools, and what a useful system would actually look like from their perspective."
+        "heading": "What I Did",
+        "body": "The project is structured in phases. In the first phase, I contributed to a literature review motivating the need for such systems on both cultural and technical grounds — covering prior work on sign language recognition, participatory AI, and IMT. I also ran an analysis of pre-trained pose encoders on the targeted data (LSF signs extracted as keypoint sequences), which informed the technical direction of the system.\n\nI also contributed to a formative study with the Deaf and Hard of Hearing community. This involved participatory observation and semi-structured interviews with Deaf teachers and Sign'Maths collaborators to understand their existing workflows, the friction points in current sign search tools, and what a useful system would actually look like from their perspective."
       },
       {
         "heading": "What's Next",
@@ -259,7 +259,7 @@
       "Data"
     ],
     "category": "web",
-    "image": "https://opengraph.githubassets.com/1/soheil1lotfi/cursor-tracker",
+    "image": "images/projects/cursor-tracker.png",
     "repo": "https://github.com/soheil1lotfi/cursor-tracker",
     "description": "A comprehensive Chrome extension designed to track and analyze user cursor movements and interactions on web pages. This tool captures detailed behavioral data including mouse positions, clicks, scrolls, and dwell times. Built with vanilla JavaScript for the extension frontend and Python for data processing and analysis. The collected data can be used for UX research, heatmap generation, and understanding user behavior patterns. Features include real-time tracking, data export capabilities, and privacy-focused design with user consent mechanisms."
   },
@@ -354,7 +354,7 @@
       "Analytics"
     ],
     "category": "web",
-    "image": "https://opengraph.githubassets.com/1/lisarosilio/igr204-Mini-Project",
+    "image": "images/projects/igr204.png",
     "repo": "https://github.com/lisarosilio/igr204-Mini-Project",
     "description": "An academic data visualization project completed as part of the IGR204 course at Télécom Paris. The project explores various techniques for visualizing complex datasets through interactive charts, graphs, and dashboards. Built using Python's data science stack including Pandas, Matplotlib, and Plotly, the project demonstrates best practices in data storytelling and visual analytics. Features include exploratory data analysis, interactive visualizations, and insightful statistical representations that reveal patterns and trends in the underlying data."
   }
