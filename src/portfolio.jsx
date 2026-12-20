@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { BrowserRouter as Router, Routes, Route, useNavigate, useParams } from 'react-router-dom'
 import './index.css';
+import publications from './publications.json'
 import projects from './projects.json';
 import optimizedImages from './optimized-images.json';
 
@@ -79,7 +80,7 @@ const getImageUrl = (path) => {
 };
 
 // Uses the small WebP versions from `npm run images`, or the original file if there are none.
-function ProjectImage({ src, alt, sizes, eager = false, onError }) {
+function ProjectImage({ src, alt, sizes, eager = false, onError, onLoad, imgRef, style }) {
   const optimized = optimizedImages[src.replace(/^\//, '')];
   const url = (width) => `${BASE_URL}images/optimized/${optimized.name}-${width}.webp`;
   return (
@@ -96,6 +97,9 @@ function ProjectImage({ src, alt, sizes, eager = false, onError }) {
       src={optimized ? url(optimized.widths.at(-1)) : getImageUrl(src)}
       alt={alt}
       onError={onError}
+      onLoad={onLoad}
+      ref={imgRef}
+      style={style}
     />
   );
 }
@@ -126,7 +130,7 @@ function startAnimation(animation) {
 }
 
 // Calls draw(progress, originalText) for each text node in `element`, then restores the text.
-function animateText(element, duration, draw) {
+function animateText(element, duration, draw, onDone) {
   // Restore the text first if it is still moving, or the random characters would be saved as the text.
   running.forEach(other => { if (other.element === element) other.stop(); });
 
@@ -146,6 +150,7 @@ function animateText(element, duration, draw) {
     stop() {
       running.delete(animation);
       nodes.forEach(({ node, text }) => { node.data = text; });
+      onDone?.();
     },
   };
   startAnimation(animation);
@@ -173,12 +178,29 @@ function drawHoverScramble(progress, text) {
 // New elements wait here, so that all positions are read together before anything is changed.
 let entering = [];
 
+// "Late" elements that start below the screen scramble once when the visitor scrolls to them.
+const lateEntries = new WeakMap();
+const lateObserver = new IntersectionObserver(items => {
+  items.forEach(({ isIntersecting, target }) => {
+    if (!isIntersecting) return;
+    lateObserver.unobserve(target);
+    const entry = lateEntries.get(target);
+    entry.animation = animateText(target, LOAD_SCRAMBLE_MS, entry.draw);
+  });
+}, { rootMargin: '0px 0px -12% 0px' });
+
 function startEntering() {
   const batch = entering;
   entering = [];
   const visible = batch.filter(({ element }) => {
     const { top, bottom } = element.getBoundingClientRect();
     return bottom > 0 && top < window.innerHeight;
+  });
+  batch.forEach(entry => {
+    if (entry.late && !visible.includes(entry)) {
+      lateEntries.set(entry.element, entry);
+      lateObserver.observe(entry.element);
+    }
   });
   visible.forEach(entry => {
     entry.element.style.visibility = 'hidden';
@@ -190,27 +212,28 @@ function startEntering() {
 }
 
 // Plays the load animation once. Text outside the viewport is shown immediately.
-function useEnterAnimation(delay, makeDraw) {
+function useEnterAnimation(delay, makeDraw, late = false) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     if (delay == null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const entry = { element: ref.current, delay, draw: makeDraw() };
+    const entry = { element: ref.current, delay, draw: makeDraw(), late };
     if (entering.push(entry) === 1) queueMicrotask(startEntering);
     return () => {
       entering = entering.filter(other => other !== entry);
       clearTimeout(entry.timer);
+      lateObserver.unobserve(entry.element);
       entry.animation?.stop();
       entry.element.style.visibility = '';
     };
-  }, [delay, makeDraw]);
+  }, [delay, makeDraw, late]);
   return ref;
 }
 
 const makeLoadScramble = () => drawLoadScramble;
 let hoverAnimation = null;
 
-function ScrambleText({ text, delay, interactive = true }) {
-  const ref = useEnterAnimation(delay, makeLoadScramble);
+function ScrambleText({ text, delay, interactive = true, late = false }) {
+  const ref = useEnterAnimation(delay, makeLoadScramble, late);
 
   if (!interactive) return <span ref={ref}>{text}</span>;
 
@@ -339,6 +362,91 @@ function ScatterReveal({ text, delay = 0 }) {
   return <span ref={ref}>{text}</span>;
 }
 
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// `returning` marks the project the visitor just came back from: its image is the landing
+// point of the page transition, so it shows at once.
+function ProjectThumb({ project, eager, returning }) {
+  const [failed, setFailed] = useState(false);
+
+  const hasImage = project.image && !failed;
+  return (
+    <div className="project-row-thumb">
+      {hasImage ? (
+        <ProjectImage
+          src={project.image}
+          alt={project.title}
+          sizes="(max-width: 640px) 100vw, (max-width: 1079px) 50vw, 360px"
+          eager={eager || returning}
+          onError={() => setFailed(true)}
+          style={returning ? { viewTransitionName: HERO_TRANSITION } : undefined}
+        />
+      ) : (
+        <div className="project-row-thumb-placeholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+            <rect x="3" y="4.5" width="18" height="15" />
+            <circle cx="8" cy="9.5" r="1.5" />
+            <path d="M3 17l5.5-4.5 3.5 3 4-4.5 5 5" />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// An image in a project page.
+function SectionImage({ src, alt, sizes }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return <ProjectImage src={src} alt={alt} sizes={sizes} onError={() => setFailed(true)} />;
+}
+
+// ─── Page transitions ─────────────────────────────
+// The browser cross-fades the pages, and the image with HERO_TRANSITION travels between
+// its place in the list and its place on the project page.
+const HERO_TRANSITION = 'project-hero';
+let finishPageTransition = null;
+
+// Each page calls this when its first layout is ready.
+function pageReady() {
+  finishPageTransition?.();
+  finishPageTransition = null;
+}
+
+function withPageTransition(update) {
+  if (!document.startViewTransition || REDUCED_MOTION) return update();
+  document.startViewTransition(() => new Promise(resolve => {
+    finishPageTransition = resolve;
+    setTimeout(resolve, 400);
+    update();
+  }));
+}
+
+let lastOpenedId = null;
+const saveLastOpened = (id) => { lastOpenedId = id; };
+
+// A small label that follows the pointer over the project list.
+function CursorLabel({ listRef }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const list = listRef.current;
+    const label = ref.current;
+    const onMove = (event) => {
+      label.style.translate = `${event.clientX + 14}px ${event.clientY + 18}px`;
+      label.toggleAttribute('data-shown', Boolean(event.target.closest('.project-row')));
+    };
+    const onLeave = () => label.removeAttribute('data-shown');
+    list.addEventListener('pointermove', onMove);
+    list.addEventListener('pointerleave', onLeave);
+    return () => {
+      list.removeEventListener('pointermove', onMove);
+      list.removeEventListener('pointerleave', onLeave);
+    };
+  }, [listRef]);
+  return <span className="cursor-label" ref={ref} aria-hidden="true">Open →</span>;
+}
+
 const RUBIK_COLORS = ['#FF5555', '#FF9B00', '#4A90E2', '#50C878', '#FFE84D', '#FFFFFF'];
 
 function getContrastColor(hex) {
@@ -413,17 +521,44 @@ const saveHomeScroll = () => { homeScrollY = window.scrollY; };
 function HomePage() {
   const navigate = useNavigate();
 
+  useEffect(() => { document.title = 'Soheil Lotfi - Portfolio'; }, []);
+
   useLayoutEffect(() => {
     if (homeScrollY) window.scrollTo({ top: homeScrollY, behavior: 'instant' });
+    pageReady();
+  }, []);
+
+  // The intro stays in view while the projects scroll. If it is taller than the window,
+  // it first scrolls to its end and then stays there.
+  const headerRef = useRef(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    const place = () => {
+      header.style.setProperty('--sticky-top', `${Math.min(64, window.innerHeight - header.offsetHeight - 32)}px`);
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(header);
+    window.addEventListener('resize', place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    };
   }, []);
 
   const [interest, setInterest] = useState(() => savedInterest);
+  const [tab, setTab] = useState(() => savedTab);
+  const chooseTab = (name) => {
+    saveTab(name);
+    setTab(name);
+  };
+  const [returningId] = useState(() => lastOpenedId);
   const listRef = useRef(null);
 
   const toggleInterest = (name) => {
     const next = interest === name ? null : name;
     saveInterest(next);
     setInterest(next);
+    chooseTab('Projects');
     if (!next) return;
     // The titles of the matching projects scramble once.
     requestAnimationFrame(() => {
@@ -432,14 +567,18 @@ function HomePage() {
     });
   };
 
-  const openProject = (id) => {
+  const openProject = (id, event) => {
     saveHomeScroll();
-    navigate(`/project/${id}`);
+    // The clicked image travels to the top of the project page.
+    listRef.current.querySelectorAll('img').forEach(img => { img.style.viewTransitionName = ''; });
+    const image = event.currentTarget.querySelector('.project-row-thumb img');
+    if (image) image.style.viewTransitionName = HERO_TRANSITION;
+    withPageTransition(() => navigate(`/project/${id}`));
   };
 
   return (
-    <div className="page">
-      <header className="site-header">
+    <div className="page home">
+      <header className="site-header" ref={headerRef}>
         <h1 className="site-name"><ScrambleText text="Soheil Lotfi" delay={0} /></h1>
         <div className="site-header-top">
           <pre className="ascii-portrait"><ScatterReveal text={ASCII_ART} delay={30} /></pre>
@@ -447,14 +586,21 @@ function HomePage() {
             <ScrambleText text="MSc graduate, with high honors, of " delay={40} interactive={false} />
             <a href="https://www.ip-paris.fr/" target="_blank" rel="noopener noreferrer">
               <ScrambleText text="Institut Polytechnique de Paris" delay={45} interactive={false} />
-            </a>{' '}
-            <ScrambleText text="— working at the intersection of HCI and AI. My research interests center on two threads: how AI is redrawing the boundaries of interaction — as more tasks get delegated to models, where does the human role go, and how do we design for that shift — and how sustained AI use quietly reshapes human cognition, and whether we can design systems that push back against that. I did my research internship at " delay={50} interactive={false} />
-            <a href="https://www.lisn.upsaclay.fr/" target="_blank" rel="noopener noreferrer">
-              <ScrambleText text="LISN–CNRS" delay={55} interactive={false} />
             </a>
-            <ScrambleText text=", working on a collaborative AI platform for French Sign Language with the Deaf community." delay={60} interactive={false} />
-            <br /><ScrambleText text="Outside of research, I'm a former competitive " delay={65} interactive={false} /><RubikText text="speedcuber" /> <ScrambleText text="and a lifelong tennis player." delay={75} interactive={false} />
-          </p><br />
+            <ScrambleText text=", working at the intersection of HCI and AI. I study how AI is redrawing the boundaries of interaction, and how sustained AI use quietly reshapes human cognition." delay={50} interactive={false} />
+          </p>
+          <p className="site-bio">
+            <ScrambleText text="Outside of research, I'm a former competitive " delay={60} interactive={false} /><RubikText text="speedcuber" /> <ScrambleText text="and a lifelong tennis player." delay={65} interactive={false} />
+          </p>
+
+          <section className="site-facts">
+            <h2><ScrambleText text="Education" delay={70} interactive={false} /></h2>
+            <Fact logo="ip-paris" role="MSc, high honors" place="Institut Polytechnique de Paris" href="https://www.ip-paris.fr/" delay={72} />
+            <h2><ScrambleText text="Experience" delay={76} interactive={false} /></h2>
+            <Fact logo="pixai" role="Research Engineering" place="PixAI" delay={77} />
+            <Fact logo="cnrs" role="HCI Research" place="LISN–CNRS" href="https://www.lisn.upsaclay.fr/" delay={78} />
+            <Fact logo="telecom-paris" role="Research Engineering" place="Télécom Paris" href="https://www.telecom-paris.fr/" delay={80} />
+          </section>
 
             <p className="site-interests">
               <ScrambleText text="*Interests: " delay={85} interactive={false} />
@@ -467,58 +613,133 @@ function HomePage() {
                 </span>
               ))}
             </p>
-            <br />
 
           <nav className="site-links">
             <a href="https://www.linkedin.com/in/soheil-lotfi" target="_blank" rel="noopener noreferrer">
               <ScrambleText text="LinkedIn ↗" delay={120} />
             </a>
             <span className="site-links-sep">·</span>
-            <a href="mailto:soheil.lotfi@ip-paris.fr"><ScrambleText text="Contact" delay={140} /></a>
+            <ContactLink />
           </nav>
         </div>
       </header>
 
       <main>
-        <h2 className="projects-heading"><ScrambleText text="Projects" delay={100} /></h2>
+        <div className="projects-heading tabs" role="tablist">
+          {TABS.map(name => (
+            <button key={name} type="button" role="tab" className="tab" aria-selected={tab === name} onClick={() => chooseTab(name)}>
+              <ScrambleText text={name} delay={100} />
+              <span className="tab-count">{name === 'Projects' ? projects.length : publications.length}</span>
+            </button>
+          ))}
+        </div>
 
-        <ul className="project-list" ref={listRef}>
+        <ol className="publication-list" hidden={tab !== 'Publications'}>
+          {publications.map(publication => <Publication key={publication.title} publication={publication} />)}
+        </ol>
+
+        <ul className="project-list" ref={listRef} hidden={tab !== 'Projects'}>
           {projects.map((project, i) => (
-            <ProjectRow key={project.id} project={project} dimmed={interest !== null && !project.interests.includes(interest)} onClick={() => openProject(project.id)} baseDelay={100 + i * 40} eager={i < 3} />
+            <ProjectRow key={project.id} project={project} dimmed={interest !== null && !project.interests.includes(interest)} returning={project.id === returningId} onClick={(event) => openProject(project.id, event)} baseDelay={100 + i * 40} eager={i < 3} />
           ))}
         </ul>
+        <CursorLabel listRef={listRef} />
       </main>
     </div>
   );
 }
 
-function ProjectRow({ project, dimmed, onClick, baseDelay, eager }) {
-  const [imageError, setImageError] = useState(false);
+// One line of Education or Experience: a small logo, the role and the place.
+function Fact({ logo, role, place, href, delay }) {
+  const name = <ScrambleText text={place} delay={delay} interactive={false} />;
+  return (
+    <p className="fact">
+      <img className="fact-logo" src={getImageUrl(`images/logos/${logo}.png`)} alt="" width="20" height="20" />
+      <span>
+        <span className="role"><ScrambleText text={`${role}, `} delay={delay} interactive={false} /></span>
+        {href ? <a href={href} target="_blank" rel="noopener noreferrer">{name}</a> : name}
+      </span>
+    </p>
+  );
+}
+
+const EMAIL = 'soheil.lotfi@ip-paris.fr';
+
+// A mailto link does nothing when the visitor has no mail app set up.
+// So a click also copies the address and shows it.
+function ContactLink() {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const onClick = () => {
+    navigator.clipboard?.writeText(EMAIL).catch(() => {});
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 4000);
+  };
+
+  return (
+    <>
+      <a href={`mailto:${EMAIL}`} onClick={onClick}><ScrambleText text="Contact" delay={140} /></a>
+      <span className="contact-note" role="status">{copied && `${EMAIL} (copied)`}</span>
+    </>
+  );
+}
+
+const MY_NAME = 'Soheil Lotfi';
+const TABS = publications.length > 0 ? ['Projects', 'Publications'] : ['Projects'];
+// The chosen tab stays when the visitor comes back from a project.
+let savedTab = 'Projects';
+function saveTab(name) { savedTab = name; }
+
+function Publication({ publication }) {
+  const { title, authors, venue, year, doi, url, summary, image } = publication;
+  const link = url || (doi && `https://doi.org/${doi}`);
+  return (
+    <li className={image ? 'publication has-image' : 'publication'}>
+      {image && (
+        <div className="publication-image">
+          <ProjectImage src={image} alt="" sizes="(max-width: 640px) 100vw, 280px" />
+        </div>
+      )}
+      <span className="publication-year"><ScrambleText text={String(year)} delay={92} interactive={false} /></span>
+      <div>
+        <h3 className="publication-title">
+          {link
+            ? <a href={link} target="_blank" rel="noopener noreferrer"><ScrambleText text={`${title} ↗`} delay={92} /></a>
+            : <ScrambleText text={title} delay={92} interactive={false} />}
+        </h3>
+        <p className="publication-authors">
+          {authors.map((author, i) => (
+            <span key={author}>
+              {author === MY_NAME ? <strong>{author}</strong> : author}
+              {i < authors.length - 1 && ', '}
+            </span>
+          ))}
+        </p>
+        <p className="publication-venue"><ScrambleText text={venue} delay={96} interactive={false} /></p>
+        {summary && <p className="publication-summary">{summary}</p>}
+      </div>
+    </li>
+  );
+}
+
+function ProjectRow({ project, dimmed, returning, onClick, baseDelay, eager }) {
+  // The title is a real link: it works with the keyboard and opens in a new tab with Cmd/Ctrl-click.
+  const onLinkClick = (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) event.stopPropagation();
+    else event.preventDefault();
+  };
 
   return (
     <li className={dimmed ? 'project-row is-dimmed' : 'project-row'} onClick={onClick}>
-      <div className="project-row-thumb">
-        {imageError || !project.image ? (
-          <div className="project-row-thumb-placeholder">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
-              <rect x="3" y="4.5" width="18" height="15" />
-              <circle cx="8" cy="9.5" r="1.5" />
-              <path d="M3 17l5.5-4.5 3.5 3 4-4.5 5 5" />
-            </svg>
-          </div>
-        ) : (
-          <ProjectImage
-            src={project.image}
-            alt={project.title}
-            sizes="(max-width: 640px) 100vw, 215px"
-            eager={eager}
-            onError={() => setImageError(true)}
-          />
-        )}
-      </div>
+      <ProjectThumb project={project} eager={eager} returning={returning} />
       <div className="project-row-info">
         <div className="project-row-top">
-          <span className="project-row-title"><ScrambleText text={project.title} delay={baseDelay} /></span>
+          <a className="project-row-title" href={`${BASE_URL}project/${project.id}`} onClick={onLinkClick}>
+            <ScrambleText text={project.title} delay={baseDelay} />
+          </a>
           <span className="project-row-year"><ScrambleText text={String(project.year)} delay={baseDelay} interactive={false} /></span>
         </div>
         <p className="project-row-subtitle"><ScrambleText text={project.subtitle} delay={baseDelay} interactive={false} /></p>
@@ -528,16 +749,47 @@ function ProjectRow({ project, dimmed, onClick, baseDelay, eager }) {
   );
 }
 
+// The list of sections beside a project; it marks the section that is being read.
+function ProjectOutline({ sections }) {
+  const [active, setActive] = useState(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) setActive(Number(entry.target.dataset.section));
+      });
+    }, { rootMargin: '-15% 0px -70% 0px' });
+    document.querySelectorAll('[data-section]').forEach(section => observer.observe(section));
+    return () => observer.disconnect();
+  }, [sections]);
+
+  const jumpTo = (index) => {
+    document.querySelector(`[data-section="${index}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return (
+    <nav className="project-outline" aria-label="Sections">
+      <ol>
+        {sections.map((section, i) => section.heading && (
+          <li key={i}>
+            <button type="button" aria-current={active === i ? 'true' : undefined} onClick={() => jumpTo(i)}>
+              {section.heading}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 function ProjectDetailPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const [imageError, setImageError] = useState(false);
-
   const project = projects.find(p => p.id === parseInt(projectId));
 
   useLayoutEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [projectId]);
+    if (!project) pageReady();
+  }, [project]);
 
   if (!project) {
     return (
@@ -547,10 +799,56 @@ function ProjectDetailPage() {
       </div>
     );
   }
+  // The key gives each project a fresh page, so the load animation plays again.
+  return <ProjectPage key={project.id} project={project} />;
+}
+
+function ProjectPage({ project }) {
+  const navigate = useNavigate();
+  const [imageError, setImageError] = useState(false);
+
+  const index = projects.indexOf(project);
+  const previous = projects[index - 1];
+  const next = projects[index + 1];
+
+  const goHome = useCallback(() => withPageTransition(() => navigate('/')), [navigate]);
+  const goTo = useCallback((other) => withPageTransition(() => navigate(`/project/${other.id}`)), [navigate]);
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    saveLastOpened(project.id);
+    pageReady();
+  }, [project]);
+
+  useEffect(() => {
+    document.title = `${project.title} - Soheil Lotfi`;
+  }, [project]);
+
+  // Arrow keys move between projects; Escape goes back to the list.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === 'Escape') goHome();
+      else if (event.key === 'ArrowLeft' && previous) goTo(previous);
+      else if (event.key === 'ArrowRight' && next) goTo(next);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [goHome, goTo, previous, next]);
+
+  const onProjectLink = (other) => (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    goTo(other);
+  };
 
   return (
-    <div className="page">
-      <button className="back-link" onClick={() => navigate('/')}><ScrambleText text="← Back" delay={0} /></button>
+    <div className="page project">
+      <aside className="project-aside">
+        <button className="back-link" onClick={goHome}><ScrambleText text="← Back" delay={0} /></button>
+        {project.sections && <ProjectOutline sections={project.sections} />}
+        <p className="project-keys">← → other projects<br />esc back to the list</p>
+      </aside>
 
       <article className="project-article">
         <header className="project-article-header">
@@ -567,6 +865,7 @@ function ProjectDetailPage() {
               sizes="(max-width: 640px) 100vw, 560px"
               eager
               onError={() => setImageError(true)}
+              style={{ viewTransitionName: HERO_TRANSITION }}
             />
           </div>
         )}
@@ -576,15 +875,15 @@ function ProjectDetailPage() {
             project.sections.map((s, i) => {
               const d = 100 + i * 60;
               return (
-                <div key={i} className="project-section">
-                  {s.heading && <h2 className="project-section-heading"><ScrambleText text={s.heading} delay={d} interactive={false} /></h2>}
-                  {s.subheading && <h3 className="project-section-subheading"><ScrambleText text={s.subheading} delay={d + 15} interactive={false} /></h3>}
+                <div key={i} className="project-section" data-section={s.heading ? i : undefined}>
+                  {s.heading && <h2 className="project-section-heading"><ScrambleText text={s.heading} delay={d} interactive={false} late /></h2>}
+                  {s.subheading && <h3 className="project-section-subheading"><ScrambleText text={s.subheading} delay={d + 15} interactive={false} late /></h3>}
                   {s.body && s.body.split('\n\n').map((para, j) => (
                     <ScrambleParagraph key={j} text={para} delay={d + 30 + j * 30} />
                   ))}
                   {s.image && (
                     <div className="project-section-image">
-                      <ProjectImage src={s.image} alt={s.heading || ''} sizes="(max-width: 640px) 100vw, 560px" />
+                      <SectionImage src={s.image} alt={s.heading || ''} sizes="(max-width: 640px) 100vw, 560px" />
                       {s.caption && <ScrambleParagraph text={s.caption} delay={d + 50} className="project-section-caption" />}
                     </div>
                   )}
@@ -617,6 +916,21 @@ function ProjectDetailPage() {
             )}
           </div>
         )}
+
+        <nav className="project-next" aria-label="Other projects">
+          {previous ? (
+            <a href={`${BASE_URL}project/${previous.id}`} onClick={onProjectLink(previous)}>
+              <span>← Previous</span>
+              <ScrambleText text={previous.title} />
+            </a>
+          ) : <span />}
+          {next && (
+            <a href={`${BASE_URL}project/${next.id}`} onClick={onProjectLink(next)}>
+              <span>Next →</span>
+              <ScrambleText text={next.title} />
+            </a>
+          )}
+        </nav>
       </article>
     </div>
   );

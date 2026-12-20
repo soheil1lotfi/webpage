@@ -1,0 +1,10 @@
+[
+  {
+    "title": "Toward Low-Barrier Participatory Mapping Workshops: Designing Marker-Based Tangible Interactions for Projected Tabletops",
+    "authors": ["Arsalan Masoudifard", "Nasim Bagheri", "Soheil Lotfi", "Samuel Huron", "Panos Mavros"],
+    "venue": "Proceedings of the 2026 Nordic Conference on Human-Computer Interaction (NordiCHI '26)",
+    "year": 2026,
+    "doi": "10.1145/3821402.3830147",
+    "summary": "A low-cost tangible mapping interface built from a projector, a camera, and cardboard objects with computer-vision-tracked fiducial markers. Four physical trigger mechanisms, refined across three iterative workshops (N=12), support drawing, annotation, and sticker placement without hand-tracking or calibration."
+  }
+]
