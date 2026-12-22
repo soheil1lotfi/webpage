@@ -598,7 +598,7 @@ function HomePage() {
             <Fact logo="ip-paris" role="MSc, high honors" place="Institut Polytechnique de Paris" href="https://www.ip-paris.fr/" delay={72} />
             <h2><ScrambleText text="Experience" delay={76} interactive={false} /></h2>
             <Fact logo="pixai" role="Research Engineering" place="PixAI" delay={77} />
-            <Fact logo="cnrs" role="HCI Research" place="LISN–CNRS" href="https://www.lisn.upsaclay.fr/" delay={78} />
+            <Fact logo="cnrs" role="HCI Research" place="LISN–CNRS" href="https://www.universite-paris-saclay.fr/laboratoires/laboratoire-interdisciplinaire-des-sciences-du-numerique-lisn" delay={78} />
             <Fact logo="telecom-paris" role="Research Engineering" place="Télécom Paris" href="https://www.telecom-paris.fr/" delay={80} />
           </section>
 
