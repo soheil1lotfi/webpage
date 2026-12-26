@@ -595,7 +595,7 @@ function HomePage() {
 
           <section className="site-facts">
             <h2><ScrambleText text="Education" delay={70} interactive={false} /></h2>
-            <Fact logo="ip-paris" role="MSc, high honors" place="Institut Polytechnique de Paris" href="https://www.ip-paris.fr/" delay={72} />
+            <Fact logo="ip-paris" role="MSc, high honors" place="IP Paris" href="https://www.ip-paris.fr/" delay={72} />
             <h2><ScrambleText text="Experience" delay={76} interactive={false} /></h2>
             <Fact logo="pixai" role="Research Engineer" place="PixAI" delay={77} />
             <Fact logo="cnrs" role="HCI Research Intern" place="LISN–CNRS" href="https://www.universite-paris-saclay.fr/laboratoires/laboratoire-interdisciplinaire-des-sciences-du-numerique-lisn" delay={78} />

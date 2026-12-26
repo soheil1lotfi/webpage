@@ -891,17 +891,51 @@ button {
     font-size: 28px;
   }
 
+  /* The intro: the portrait sits above the text, so the text has the full width. */
+  .site-header {
+    margin-bottom: 12px;
+  }
+
+  .ascii-portrait {
+    float: none;
+    margin: 0 0 24px;
+  }
+
+  /* The grid keeps two columns. A tile shows the image, number and title only;
+     the subtitle and tags are on the project page. */
   .project-list {
-    grid-template-columns: minmax(0, 1fr);
-    margin: 0;
+    margin: 0 -12px;
   }
 
   .project-row {
-    gap: 14px;
-    padding: 24px 0 28px;
+    gap: 10px;
+    padding: 12px 12px 16px;
   }
 
-  .project-list,
+  .project-row-info::before {
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+
+  .project-row-top {
+    margin-bottom: 0;
+  }
+
+  .project-row-title {
+    font-size: 14px;
+  }
+
+  .project-row-year,
+  .project-row-subtitle,
+  .project-row-tags {
+    display: none;
+  }
+
+  .project-row-thumb-placeholder svg {
+    width: 28px;
+    height: 28px;
+  }
+
   .publication-list {
     border-left: 0;
     margin: 0;
@@ -917,21 +951,5 @@ button {
 
   .publication::after {
     inset: -1px 0;
-  }
-
-  .project-row {
-    border-right: 0;
-  }
-
-  .project-row::after {
-    inset: -1px 0;
-  }
-
-  .project-list::after {
-    display: none;
-  }
-
-  .project-row-thumb {
-    aspect-ratio: 16 / 9;
   }
 }
